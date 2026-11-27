@@ -1,0 +1,26 @@
+# Exclude local virtualenvs, secrets, caches, and runtime artifacts
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.git/
+.vscode/
+.idea/
+.env
+config/api_keys.json
+config/certs/
+config/authorized_devices.json
+*.pem
+*.key
+*.log
+snapshots/
+uploads/
+memory/*.json
+!memory/.gitkeep
+jarvis-android/
+models_storage/
+experiments/
+*.bat
+

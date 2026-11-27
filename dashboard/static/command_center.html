@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JARVIS // Command Center</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #030811;
+      --panel: #071322;
+      --panel-2: #0a1a2e;
+      --border: #123452;
+      --pri: #00d4ff;
+      --pri-dim: rgba(0, 212, 255, 0.14);
+      --green: #00ff9d;
+      --amber: #ffb020;
+      --red: #ff4769;
+      --text: #d8f3ff;
+      --muted: #6e92ad;
+    }
+    html, body {
+      height: 100%;
+      background: radial-gradient(circle at 20% 0%, #091d36 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    .app {
+      display: grid;
+      grid-template-rows: 60px 1fr;
+      height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(5, 13, 24, 0.92);
+      backdrop-filter: blur(8px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      font-size: 16px;
+    }
+    .reactor {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid var(--pri);
+      box-shadow: 0 0 12px var(--pri), inset 0 0 8px var(--pri);
+      animation: pulse 2.4s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+    }
+    .pill.ok { color: var(--green); border-color: rgba(0, 255, 157, 0.35); background: rgba(0, 255, 157, 0.08); }
+    .pill.warn { color: var(--amber); border-color: rgba(255, 176, 32, 0.35); background: rgba(255, 176, 32, 0.08); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .spacer { flex: 1; }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn:hover { border-color: var(--pri); background: var(--pri-dim); }
+    .btn-pri { background: rgba(0, 212, 255, 0.18); border-color: var(--pri); color: var(--pri); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 300px 1fr 330px;
+      gap: 14px;
+      padding: 14px;
+      min-height: 0;
+    }
+    .card {
+      background: rgba(7, 19, 34, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .card-hdr {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--pri);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-body { padding: 14px; overflow-y: auto; flex: 1; min-height: 0; }
+
+    /* Telemetry */
+    .metric { margin-bottom: 14px; }
+    .metric-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+    .metric-val { font-family: monospace; color: var(--pri); font-weight: 700; }
+    .bar { height: 7px; background: #04101d; border-radius: 99px; overflow: hidden; border: 1px solid #0e2c47; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #0099ff, var(--pri)); transition: width 0.35s ease; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .meta-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .meta-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .meta-val { font-size: 13px; font-weight: 700; margin-top: 2px; font-family: monospace; }
+    canvas#spark { width: 100%; height: 64px; margin-top: 12px; background: #040d18; border-radius: 8px; border: 1px solid var(--border); }
+
+    /* Console */
+    .banner {
+      margin: 12px 14px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      background: rgba(255, 176, 32, 0.1);
+      border: 1px solid rgba(255, 176, 32, 0.35);
+      color: #ffd37a;
+      display: none;
+    }
+    .banner.show { display: block; }
+    .feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 88%;
+      padding: 10px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--border); }
+    .msg.jarvis { align-self: flex-start; background: var(--pri-dim); border: 1px solid rgba(0, 212, 255, 0.28); }
+    .msg.warn { align-self: flex-start; background: rgba(255, 176, 32, 0.1); border: 1px solid rgba(255, 176, 32, 0.3); color: #ffd37a; }
+    .msg-tag { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-top: 1px solid var(--border); }
+    .chip {
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--pri); color: var(--pri); }
+    .cmd-bar { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border); background: rgba(4, 11, 20, 0.9); }
+    .cmd-bar input {
+      flex: 1;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .cmd-bar input:focus { border-color: var(--pri); }
+
+    /* Right tabs */
+    .tabs { display: flex; border-bottom: 1px solid var(--border); }
+    .tab {
+      flex: 1;
+      padding: 10px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-align: center;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active { color: var(--pri); border-bottom-color: var(--pri); background: rgba(0, 212, 255, 0.05); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .list-item {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .list-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .list-item small { display: block; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+    .form-col { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .form-col input, .form-col select {
+      background: #040d18;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    /* Modal */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 12, 0.78);
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: min(440px, 92vw);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .modal h3 { font-size: 14px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--pri); margin-bottom: 12px; }
+    .modal label { display: block; font-size: 11px; color: var(--muted); margin: 8px 0 4px; }
+    .modal input, .modal select {
+      width: 100%;
+      background: #040d18;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 12px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    @media (max-width: 1050px) {
+      html, body { overflow: auto; }
+      .app { height: auto; min-height: 100vh; }
+      .workspace { grid-template-columns: 1fr; }
+      .card { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="reactor"></div>
+      <span id="brand-name">JARVIS</span>
+    </div>
+    <span class="pill ok"><span class="dot"></span>ONLINE</span>
+    <span class="pill warn" id="key-pill"><span class="dot"></span>KEY NOT SET</span>
+    <span class="pill" id="provider-pill">PROVIDER: GEMINI</span>
+    <div class="spacer"></div>
+    <button class="btn" onclick="openSettings()">Settings</button>
+  </header>
+
+  <div class="workspace">
+    <!-- Left: Telemetry -->
+    <section class="card">
+      <div class="card-hdr">
+        <span>System Telemetry</span>
+        <span id="ws-badge" style="color: var(--muted); font-size: 10px;">CONNECTING</span>
+      </div>
+      <div class="card-body">
+        <div class="metric">
+          <div class="metric-row"><span>CPU Load</span><span class="metric-val" id="cpu-val">0%</span></div>
+          <div class="bar"><div class="bar-fill" id="cpu-bar"></div></div>
+        </div>
+        <div class="metric">
+          <div class="metric-row"><span>Memory Usage</span><span class="metric-val" id="ram-val">0%</span></div>
+          <div class="bar"><div class="bar-fill" id="ram-bar"></div></div>
+        </div>
+        <div class="metric">
+          <div class="metric-row"><span>Disk Usage</span><span class="metric-val" id="disk-val">0%</span></div>
+          <div class="bar"><div class="bar-fill" id="disk-bar"></div></div>
+        </div>
+        <div class="meta-grid">
+          <div class="meta-box"><div class="meta-lbl">Uptime</div><div class="meta-val" id="uptime-val">0s</div></div>
+          <div class="meta-box"><div class="meta-lbl">Processes</div><div class="meta-val" id="proc-val">0</div></div>
+          <div class="meta-box"><div class="meta-lbl">Net Sent</div><div class="meta-val" id="net-tx">0 MB</div></div>
+          <div class="meta-box"><div class="meta-lbl">Net Recv</div><div class="meta-val" id="net-rx">0 MB</div></div>
+        </div>
+        <canvas id="spark" width="260" height="64"></canvas>
+      </div>
+    </section>
+
+    <!-- Center: Command & AI Console -->
+    <section class="card">
+      <div class="card-hdr">
+        <span>Command &amp; AI Console</span>
+        <button class="btn" style="padding: 3px 8px; font-size: 10px;" onclick="clearFeed()">Clear</button>
+      </div>
+      <div class="banner" id="key-banner">
+        <strong>Notice:</strong> Cloud API key is not set. Local commands (<code>help</code>, <code>status</code>,
+        <code>plugins</code>, <code>memory</code>, <code>calc 42 * 8</code>, <code>time</code>) work offline.
+        Add <code>GEMINI_API_KEY</code> in <code>.env</code> or click <strong>Settings</strong> to configure a session key or Ollama.
+      </div>
+      <div class="feed" id="feed"></div>
+      <div class="chips">
+        <button class="chip" onclick="sendQuick('help')">help</button>
+        <button class="chip" onclick="sendQuick('status')">status</button>
+        <button class="chip" onclick="sendQuick('plugins')">plugins</button>
+        <button class="chip" onclick="sendQuick('memory')">memory</button>
+        <button class="chip" onclick="sendQuick('calc (128 * 4) / 2')">calc (128 * 4) / 2</button>
+        <button class="chip" onclick="sendQuick('time')">time</button>
+      </div>
+      <form class="cmd-bar" onsubmit="handleSubmit(event)">
+        <input id="cmd-input" type="text" placeholder="Enter command or ask JARVIS..." autocomplete="off" />
+        <button class="btn btn-pri" type="submit">Execute</button>
+      </form>
+    </section>
+
+    <!-- Right: Plugins / Memory / Vault -->
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('plugins', this)">Plugins</button>
+        <button class="tab" onclick="switchTab('memory', this)">Memory</button>
+        <button class="tab" onclick="switchTab('vault', this)">Vault</button>
+      </div>
+      <div class="card-body">
+        <div id="tab-plugins" class="tab-pane active"></div>
+        <div id="tab-memory" class="tab-pane">
+          <div class="form-col">
+            <select id="mem-cat">
+              <option value="notes">notes</option>
+              <option value="projects">projects</option>
+              <option value="preferences">preferences</option>
+              <option value="identity">identity</option>
+            </select>
+            <input id="mem-key" placeholder="Key (e.g. hackathon)" />
+            <input id="mem-val" placeholder="Value (e.g. Dockerized JARVIS)" />
+            <button class="btn btn-pri" onclick="saveMemoryItem()">Save Memory</button>
+          </div>
+          <div id="memory-list"></div>
+        </div>
+        <div id="tab-vault" class="tab-pane">
+          <div class="form-col">
+            <input type="file" id="vault-file" />
+            <button class="btn btn-pri" onclick="uploadVaultFile()">Upload to Vault</button>
+          </div>
+          <div id="vault-list"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-bg" id="settings-modal">
+  <div class="modal">
+    <h3>Runtime AI Settings</h3>
+    <label>LLM Provider</label>
+    <select id="set-provider">
+      <option value="gemini">Gemini</option>
+      <option value="openai">OpenAI / Compatible</option>
+      <option value="ollama">Ollama (Local)</option>
+    </select>
+    <label>Gemini API Key (session only)</label>
+    <input id="set-gemini" type="password" placeholder="Leave blank if not set" />
+    <label>OpenAI API Key (session only)</label>
+    <input id="set-openai" type="password" placeholder="Leave blank if not set" />
+    <label>Ollama URL</label>
+    <input id="set-ollama-url" placeholder="http://host.docker.internal:11434" />
+    <label>Ollama Model</label>
+    <input id="set-ollama-model" placeholder="llama3.2" />
+    <div class="modal-actions">
+      <button class="btn" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-pri" onclick="applySettings()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const cpuHistory = [];
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  }
+
+  function addMessage(role, text, tag, isWarn = false) {
+    const feed = document.getElementById('feed');
+    const div = document.createElement('div');
+    div.className = 'msg ' + (isWarn ? 'warn' : role);
+    div.innerHTML = `<div class="msg-tag">${escapeHtml(tag)}</div>${escapeHtml(text)}`;
+    feed.appendChild(div);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function clearFeed() {
+    document.getElementById('feed').innerHTML = '';
+  }
+
+  async function refreshStatus() {
+    const res = await fetch('/api/status');
+    const data = await res.json();
+    document.getElementById('brand-name').textContent = data.assistant_name || 'JARVIS';
+    const prov = (data.llm_provider || 'gemini').toUpperCase();
+    document.getElementById('provider-pill').textContent = `PROVIDER: ${prov}`;
+    document.getElementById('set-provider').value = data.llm_provider || 'gemini';
+    document.getElementById('set-ollama-url').value = data.ollama_url || '';
+    document.getElementById('set-ollama-model').value = data.ollama_model || '';
+
+    const keyPill = document.getElementById('key-pill');
+    const banner = document.getElementById('key-banner');
+    const activeKeyOk =
+      (data.llm_provider === 'gemini' && data.keys.gemini.configured) ||
+      (data.llm_provider === 'openai' && data.keys.openai.configured) ||
+      data.llm_provider === 'ollama';
+
+    if (activeKeyOk) {
+      keyPill.className = 'pill ok';
+      keyPill.innerHTML = '<span class="dot"></span>' + (data.llm_provider === 'ollama' ? 'LOCAL LLM' : 'KEY SET');
+      banner.classList.remove('show');
+    } else {
+      keyPill.className = 'pill warn';
+      keyPill.innerHTML = '<span class="dot"></span>KEY NOT SET';
+      banner.classList.add('show');
+    }
+  }
+
+  function renderTelemetry(t) {
+    document.getElementById('cpu-val').textContent = `${t.cpu_percent}%`;
+    document.getElementById('cpu-bar').style.width = `${Math.min(100, t.cpu_percent)}%`;
+    document.getElementById('ram-val').textContent = `${t.ram_percent}% (${t.ram_used_gb}/${t.ram_total_gb} GB)`;
+    document.getElementById('ram-bar').style.width = `${Math.min(100, t.ram_percent)}%`;
+    document.getElementById('disk-val').textContent = `${t.disk_percent}%`;
+    document.getElementById('disk-bar').style.width = `${Math.min(100, t.disk_percent)}%`;
+    document.getElementById('uptime-val').textContent = `${t.uptime_seconds}s`;
+    document.getElementById('proc-val').textContent = t.process_count;
+    document.getElementById('net-tx').textContent = `${t.net_sent_mb} MB`;
+    document.getElementById('net-rx').textContent = `${t.net_recv_mb} MB`;
+
+    cpuHistory.push(t.cpu_percent);
+    if (cpuHistory.length > 40) cpuHistory.shift();
+    drawSpark();
+  }
+
+  function drawSpark() {
+    const c = document.getElementById('spark');
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (cpuHistory.length < 2) return;
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    cpuHistory.forEach((v, i) => {
+      const x = (i / (cpuHistory.length - 1)) * (c.width - 8) + 4;
+      const y = c.height - 6 - (Math.min(100, v) / 100) * (c.height - 12);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  function connectTelemetryWS() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/ws/telemetry`);
+    const badge = document.getElementById('ws-badge');
+    ws.onopen = () => { badge.textContent = 'LIVE WS'; badge.style.color = '#00ff9d'; };
+    ws.onmessage = e => renderTelemetry(JSON.parse(e.data));
+    ws.onclose = () => {
+      badge.textContent = 'POLLING';
+      badge.style.color = '#ffb020';
+      setTimeout(connectTelemetryWS, 4000);
+    };
+  }
+
+  async function sendCommand(text) {
+    if (!text.trim()) return;
+    addMessage('user', text, 'COMMANDER');
+    const res = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: text }),
+    });
+    const data = await res.json();
+    addMessage('jarvis', data.reply, `JARVIS // ${data.mode.toUpperCase()}`, Boolean(data.key_missing));
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const inp = document.getElementById('cmd-input');
+    const val = inp.value;
+    inp.value = '';
+    sendCommand(val);
+  }
+
+  function sendQuick(cmd) {
+    sendCommand(cmd);
+  }
+
+  async function loadPlugins() {
+    const res = await fetch('/api/plugins');
+    const data = await res.json();
+    const el = document.getElementById('tab-plugins');
+    if (!data.plugins.length) {
+      el.innerHTML = '<div class="list-item">No plugins discovered.</div>';
+      return;
+    }
+    el.innerHTML = data.plugins.map(p => `
+      <div class="list-item">
+        <div class="list-item-top">
+          <strong>${escapeHtml(p.name)}</strong>
+          ${p.valid ? `<button class="btn" style="padding:3px 8px;font-size:11px;" onclick="togglePlugin('${escapeHtml(p.name)}')">${p.enabled ? 'Enabled' : 'Disabled'}</button>` : '<span style="color:var(--red);font-size:11px;">Unavailable</span>'}
+        </div>
+        <small>${escapeHtml(p.valid ? (p.description || p.file) : p.error)}</small>
+      </div>
+    `).join('');
+  }
+
+  async function togglePlugin(name) {
+    await fetch(`/api/plugins/${encodeURIComponent(name)}/toggle`, { method: 'POST' });
+    loadPlugins();
+  }
+
+  async function loadMemory() {
+    const res = await fetch('/api/memory');
+    const data = await res.json();
+    const el = document.getElementById('memory-list');
+    const rows = [];
+    for (const [cat, bucket] of Object.entries(data.memory || {})) {
+      for (const [k, v] of Object.entries(bucket || {})) {
+        const val = typeof v === 'object' ? (v.value || '') : String(v);
+        rows.push(`
+          <div class="list-item">
+            <div class="list-item-top">
+              <strong>[${escapeHtml(cat)}] ${escapeHtml(k)}</strong>
+              <button class="btn" style="padding:2px 7px;font-size:10px;" onclick="deleteMemoryItem('${escapeHtml(cat)}','${escapeHtml(k)}')">Del</button>
+            </div>
+            <small>${escapeHtml(val)}</small>
+          </div>
+        `);
+      }
+    }
+    el.innerHTML = rows.length ? rows.join('') : '<div class="list-item">No memory entries stored yet.</div>';
+  }
+
+  async function saveMemoryItem() {
+    const category = document.getElementById('mem-cat').value;
+    const key = document.getElementById('mem-key').value.trim();
+    const value = document.getElementById('mem-val').value.trim();
+    if (!key || !value) return;
+    await fetch('/api/memory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category, key, value }),
+    });
+    document.getElementById('mem-key').value = '';
+    document.getElementById('mem-val').value = '';
+    loadMemory();
+  }
+
+  async function deleteMemoryItem(cat, key) {
+    await fetch(`/api/memory/${encodeURIComponent(cat)}/${encodeURIComponent(key)}`, { method: 'DELETE' });
+    loadMemory();
+  }
+
+  async function loadVault() {
+    const res = await fetch('/api/files');
+    const data = await res.json();
+    const el = document.getElementById('vault-list');
+    if (!data.files.length) {
+      el.innerHTML = '<div class="list-item">Vault is empty.</div>';
+      return;
+    }
+    el.innerHTML = data.files.map(f => `
+      <div class="list-item">
+        <div class="list-item-top">
+          <span>${escapeHtml(f.name)}</span>
+          <a class="btn" style="padding:2px 8px;font-size:10px;text-decoration:none;" href="/api/files/${encodeURIComponent(f.name)}">Download</a>
+        </div>
+        <small>${(f.size / 1024).toFixed(1)} KB</small>
+      </div>
+    `).join('');
+  }
+
+  async function uploadVaultFile() {
+    const inp = document.getElementById('vault-file');
+    if (!inp.files.length) return;
+    const fd = new FormData();
+    fd.append('file', inp.files[0]);
+    await fetch('/api/upload', { method: 'POST', body: fd });
+    inp.value = '';
+    loadVault();
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
+    if (name === 'plugins') loadPlugins();
+    if (name === 'memory') loadMemory();
+    if (name === 'vault') loadVault();
+  }
+
+  function openSettings() { document.getElementById('settings-modal').classList.add('open'); }
+  function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+
+  async function applySettings() {
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        llm_provider: document.getElementById('set-provider').value,
+        gemini_api_key: document.getElementById('set-gemini').value || null,
+        openai_api_key: document.getElementById('set-openai').value || null,
+        ollama_url: document.getElementById('set-ollama-url').value,
+        ollama_model: document.getElementById('set-ollama-model').value,
+      }),
+    });
+    closeSettings();
+    refreshStatus();
+  }
+
+  (async function init() {
+    await refreshStatus();
+    const t = await (await fetch('/api/telemetry')).json();
+    renderTelemetry(t);
+    connectTelemetryWS();
+    loadPlugins();
+    addMessage('jarvis', 'JARVIS Command Center initialized. Type "help" for offline commands or configure an AI provider in Settings.', 'JARVIS // SYSTEM');
+  })();
+</script>
+</body>
+</html>
+

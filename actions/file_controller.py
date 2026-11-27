@@ -12,18 +12,50 @@ except ImportError:
 
 _OS = platform.system()  # "Windows" | "Darwin" | "Linux"
 
-_SAFE_ROOTS: list[Path] = [
-    Path.home(),
-]
+_BLOCKED_SYSTEM_PATHS: list[Path] = []
+if _OS == "Windows":
+    for var in ["SystemRoot", "windir", "ProgramFiles", "ProgramFiles(x86)", "ProgramData"]:
+        val = os.environ.get(var)
+        if val:
+            _BLOCKED_SYSTEM_PATHS.append(Path(val).resolve())
+else:
+    for p in ["/bin", "/sbin", "/usr", "/etc", "/boot", "/sys", "/proc", "/dev"]:
+        _BLOCKED_SYSTEM_PATHS.append(Path(p).resolve())
 
 def _is_safe_path(target: Path) -> bool:
-    """Verilen path _SAFE_ROOTS içinde mi? Değilse işlemi reddet."""
+    """Verilen path guvenli mi? Sistem dizinlerini engelle; home, proje ve kullanici disklerine izin ver."""
     try:
         resolved = target.resolve()
-        return any(
-            resolved == root.resolve() or resolved.is_relative_to(root.resolve())
-            for root in _SAFE_ROOTS
-        )
+
+        # 1. Block known sensitive system directories
+        for blocked in _BLOCKED_SYSTEM_PATHS:
+            try:
+                if resolved == blocked or resolved.is_relative_to(blocked):
+                    return False
+            except Exception:
+                pass
+
+        # 2. Allow user home, current working directory, and project repo directory
+        safe_roots = [
+            Path.home().resolve(),
+            Path.cwd().resolve(),
+            Path(__file__).resolve().parent.parent.resolve(),
+        ]
+        for root in safe_roots:
+            try:
+                if resolved == root or resolved.is_relative_to(root):
+                    return True
+            except Exception:
+                pass
+
+        # 3. On Windows, any user drive other than the system drive (e.g. D:, E:) is permitted
+        if _OS == "Windows":
+            sys_drive = os.environ.get("SystemDrive", "C:").upper()
+            target_drive = resolved.drive.upper()
+            if target_drive and target_drive != sys_drive:
+                return True
+
+        return False
     except Exception:
         return False
 

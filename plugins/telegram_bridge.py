@@ -89,6 +89,19 @@ class TelegramBridge:
             cls._instance = TelegramBridge()
         return cls._instance
 
+    @classmethod
+    def is_valid_token(cls, token: Optional[str]) -> bool:
+        """Check if token is non-empty, not a placeholder, and follows Telegram bot token format."""
+        if not token:
+            return False
+        token = str(token).strip()
+        if not token or "YOUR_TELEGRAM_BOT_TOKEN" in token or "BOTFATHER" in token:
+            return False
+        parts = token.split(":")
+        if len(parts) != 2:
+            return False
+        return parts[0].isdigit() and len(parts[1]) > 5
+
     def __init__(self):
         self.token: str = ""
         self.chat_id: str = ""
@@ -384,8 +397,8 @@ class TelegramBridge:
         if not self.token:
             self._load_config()
 
-        if not self.token:
-            return "Telegram bot token is not configured in config/api_keys.json (key: 'telegram_bot_token')."
+        if not self.is_valid_token(self.token):
+            return "Telegram bot token is not configured or is a placeholder in config/api_keys.json (key: 'telegram_bot_token')."
 
         if not _REQUESTS_AVAILABLE:
             return "requests package is required for Telegram bridge."
@@ -419,7 +432,7 @@ class TelegramBridge:
 
     def status(self) -> str:
         paired = f"Paired (chat_id: {self.chat_id})" if self.chat_id else "Unpaired (awaiting /pair)"
-        token_set = "Configured" if self.token else "Missing"
+        token_set = "Configured" if self.is_valid_token(self.token) else "Missing or Invalid"
         state = "ONLINE" if self.is_running else "OFFLINE"
         discord = "Configured" if self.discord_webhook else "Disabled"
         return (
@@ -463,8 +476,13 @@ class TelegramBridge:
                                 self.send_message(reply, chat_id=chat_id)
 
                 elif resp.status_code in (401, 404):
-                    self.log(f"Invalid Telegram bot token: {resp.status_code}")
-                    time.sleep(10)
+                    self.log(
+                        f"Invalid Telegram bot token ({resp.status_code}). "
+                        "Stopping Telegram bridge worker to prevent spam. "
+                        "Please update 'telegram_bot_token' in config/api_keys.json."
+                    )
+                    self.is_running = False
+                    break
                 else:
                     time.sleep(2)
             except requests.RequestException:

@@ -1842,7 +1842,11 @@ class JarvisLive:
             from plugins.telegram_bridge import TelegramBridge
             from memory.config_manager import get_plugin_enabled
             if get_plugin_enabled("telegram_bridge"):
-                TelegramBridge.get_instance().start(player=self.ui)
+                bridge = TelegramBridge.get_instance()
+                if bridge.is_valid_token(bridge.token):
+                    bridge.start(player=self.ui)
+                else:
+                    print("[TelegramBridge] Uplink disabled or bot token not configured.")
         except Exception as e:
             print(f"[TelegramBridge] Startup notice: {e}")
 
